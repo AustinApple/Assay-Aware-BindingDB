@@ -1,0 +1,155 @@
+# Assay-Aware BindingDB
+
+Official code repository for **Assay-Aware BindingDB**, a large-scale structured experimental-context augmentation of BindingDB paired with a leakage-aware benchmark and context-conditioned binding affinity prediction framework.
+
+- **Dataset (Hugging Face):** [`AustinApple/Assay-Aware-BindingDB`](https://huggingface.co/datasets/AustinApple/Assay-Aware-BindingDB)
+- **Coverage:** **266,560** protein--ligand entries across **8,968** unique publications (**1,890** targets, **129,632** compounds) spanning four major binding assay types: **ITC**, **SPR**, **RBA**, and **FPA**.
+
+## Dataset Composition
+
+| Assay | Records (Retained) | Unique PMIDs | Targets | Compounds | $K_d$ | $K_i$ | $\mathrm{IC}_{50}$ | Schema Leaf Fields |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **ITC** | 2,798 | 524 | 359 | 1,944 | 2,798 | — | — | 20 |
+| **SPR** | 6,500 | 835 | 567 | 4,658 | 6,500 | — | — | 22 |
+| **RBA** | 229,326 | 6,682 | 933 | 106,846 | — | 166,585 | 62,741 | 38 |
+| **FPA** | 27,936 | 1,182 | 465 | 17,162 | 2,919 | 7,436 | 17,581 | 54 |
+| **Unique total** | **266,560** | **8,968** | **1,890** | **129,632** | **12,217** | **174,021** | **80,322** | — |
+
+> **Data Availability & Copyright Notice:** The public Hugging Face release provides structured assay metadata indexed by BindingDB `reactant_set_id` and `pmid`. Verbatim evidence passages from original publications are excluded from the public release to respect publisher copyright and licensing restrictions. Users can reconstruct the complete binding affinity table by joining `reactant_set_id` with BindingDB version `202601` using `data/reconstruct_bindingdb.py`.
+
+## Repository Structure
+
+```text
+Assay-Aware-BindingDB/
+├── README.md
+├── LICENSE
+├── requirements.txt
+├── .gitignore
+├── data/                       # Download, BindingDB join, preprocessing, and paper+protein splits
+│   ├── download_dataset.py
+│   ├── reconstruct_bindingdb.py
+│   ├── preprocess.py
+│   └── splits/
+├── extraction/                 # Two-stage LLM extraction, schema validation, and quality evaluation
+│   ├── schemas/                # Assay-specific JSON schemas (itc, spr, rba, fpa)
+│   ├── prompts/                # Stage 1 evidence, Stage 2 JSON synthesis, and LLM judge prompts
+│   ├── extract.py
+│   ├── validate_schema.py
+│   └── evaluate_extraction.py
+├── features/                   # Boltz-2 vectors, Qwen3 embeddings, numeric parsing, and field redaction
+│   ├── extract_boltz2.py
+│   ├── encode_protocol.py
+│   ├── parse_numeric.py
+│   └── redact.py
+├── models/                     # Cross-attention assay-conditioned model and Protocol-only baseline
+│   ├── assay_aware.py
+│   └── protocol_baseline.py
+├── configs/                    # Per-assay model, feature, redaction, and training configs
+│   ├── itc.yaml
+│   ├── spr.yaml
+│   ├── rba.yaml
+│   └── fpa.yaml
+├── evaluation/                 # Weighted metrics, PMID-cluster bootstrap, shuffle control, summaries
+│   ├── metrics.py
+│   ├── bootstrap.py
+│   ├── shuffle_control.py
+│   └── summarize_results.py
+├── train.py                    # Train Full, Molecular (Mol.), or Protocol (Prot.) models across splits
+├── predict.py                  # Run inference with trained checkpoints
+└── examples/
+    └── quickstart.ipynb
+```
+
+## Installation
+
+```bash
+git clone https://github.com/AustinApple/Assay-Aware-BindingDB.git
+cd Assay-Aware-BindingDB
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+> **Optional dependencies:**
+> - Extracting frozen molecular representations requires installing [Boltz-2](https://github.com/jwohlwend/boltz).
+> - Running local protocol text embedding uses `Qwen/Qwen3-Embedding-8B` via `sentence-transformers` (GPU recommended).
+
+## Quickstart
+
+### 1. Download Assay-Aware BindingDB from Hugging Face
+
+```bash
+python data/download_dataset.py --out-dir data/raw --assays itc spr rba fpa
+```
+
+### 2. Reconstruct Full Records with BindingDB (`202601`)
+
+Download `BindingDB_All.tsv`, `BindingDB_rsid_eaids.tsv`, and `BindingDB_Assays.tsv` from BindingDB (`202601`), then join on `reactant_set_id`:
+
+```bash
+python data/reconstruct_bindingdb.py \
+  --hf-dir data/raw \
+  --bindingdb-tsv /path/to/BindingDB_All.tsv \
+  --rsid-eaids-tsv /path/to/BindingDB_rsid_eaids.tsv \
+  --assays-tsv /path/to/BindingDB_Assays.tsv \
+  --out-dir data/reconstructed
+```
+
+### 3. Preprocess Cohorts & Build Paper- and Protein-Disjoint Splits
+
+```bash
+python data/preprocess.py \
+  --input-dir data/reconstructed \
+  --out-dir data/processed \
+  --splits-dir data/splits \
+  --seeds 0 1 2 3 4 5 6 7 8 9
+```
+
+### 4. Redact, Parse Numerics, and Encode Protocol Embeddings
+
+```bash
+python features/encode_protocol.py \
+  --assay spr \
+  --config configs/spr.yaml \
+  --cohort data/processed/spr/cohort.csv \
+  --records data/reconstructed/spr.jsonl \
+  --out-dir data/processed/spr \
+  --redact
+```
+
+### 5. Train & Evaluate
+
+```bash
+# Train Full (context-conditioned) and Molecular baseline across all 10 seeds
+python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant full --seeds 0 1 2 3 4 5 6 7 8 9
+python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant mol  --seeds 0 1 2 3 4 5 6 7 8 9
+
+# Paired PMID-cluster bootstrap (Algorithm S1, N_b = 2,000)
+python evaluation/summarize_results.py \
+  --preds-a runs/spr/full \
+  --preds-b runs/spr/mol \
+  --n-boot 2000
+
+# SPR paper-level test-time protocol-shuffling negative control
+python evaluation/shuffle_control.py \
+  --config configs/spr.yaml \
+  --data-dir data/processed/spr \
+  --splits-dir data/splits \
+  --ckpt-dir runs/spr/full \
+  --n-perms 20
+```
+
+## Benchmark Summary (Paper + Protein Split, 10 Seeds)
+
+| Assay | Variant | MSE $\downarrow$ | $R_p$ $\uparrow$ | c-index $\uparrow$ |
+| :--- | :--- | :---: | :---: | :---: |
+| **ITC** | Full / Mol. / Prot. | 1.494 / **1.461** / 1.745 | 0.427 / **0.431** / 0.036 | 0.646 / **0.647** / 0.519 |
+| **SPR** | Full / Mol. / Prot. | **1.718\*** / 2.174 / 2.540 | **0.619\*** / 0.488 / 0.337 | **0.719\*** / 0.670 / 0.615 |
+| **RBA** | Full / Mol. / Prot. | 1.445 / **1.378\*** / 2.220 | 0.492 / **0.512** / 0.055 | 0.669 / **0.679** / 0.509 |
+| **FPA** | Full / Mol. / Prot. | **1.275\*** / 1.332 / 1.996 | **0.615\*** / 0.593 / 0.236 | **0.723\*** / 0.715 / 0.575 |
+
+`*` denotes $p < 0.05$ (SPR: $p < 0.001$) in a two-sided paired PMID-cluster bootstrap ($N_b = 2{,}000$) between Full and Mol.
+
+## License
+
+This repository's code is released under the [MIT License](LICENSE). Underlying BindingDB data and referenced publications remain subject to their respective licenses.

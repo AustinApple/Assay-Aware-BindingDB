@@ -1,0 +1,75 @@
+assay: spr
+endpoints: [Kd]
+multi_endpoint: false
+
+model:
+  width: 256
+  heads: 4
+  depth: 1
+  ffn_mult: 4
+  dropout: 0.1
+  head_hidden: 128
+  head_layers: 2
+  mol_head: mlp
+  g_norm: true
+  key_norm: true
+  register: true
+  bypass: true
+  zero_init: true
+  text_input: scaled
+  numeric_embed: mlp
+  field_std: 0.02
+  use_endpoint_embedding: true
+
+training:
+  lr: 1.0e-4
+  mol_lr: 1.0e-4
+  weight_decay: 0.01
+  batch_size: 64
+  max_epochs: 100
+  patience: 20
+  evals_per_epoch: 4
+  ema_epochs: 1.0
+  token_dropout: 0.3
+  bias_lr: 0.05
+  bias_sgd: true
+  bias_warmup_steps: 150
+
+protocol_baseline:
+  lr: 3.0e-4
+  weight_decay: 0.01
+  batch_size: 64
+  max_epochs: 100
+  patience: 20
+
+redacted_fields:
+  - immobilization.ligand_name
+  - immobilization.concentration_for_immobilization
+  - analyte.description
+  - analyte.concentration_range
+  - assay_conditions.dissociation_time_s
+  - assay_conditions.regeneration_solution
+  - data_analysis.reference_description
+  - data_analysis.subtraction_method
+  - data_analysis.fitting_model
+  - data_analysis.software
+
+text_fields:
+  - instrument.manufacturer
+  - instrument.model
+  - sensor_chip.type
+  - sensor_chip.manufacturer
+  - immobilization.method
+  - immobilization.buffer
+  - assay_conditions.running_buffer
+  - __whole_description__
+
+numeric_fields:
+  - {path: analyte.concentration_range, unit: uM, canonical_unit: M, scale: 1.0e-6, log10: true}
+  - {path: immobilization.density_ru, unit: RU, canonical_unit: RU, scale: 1.0, log10: false}
+  - {path: immobilization.concentration_for_immobilization, unit: uM, canonical_unit: M, scale: 1.0e-6, log10: true}
+  - {path: assay_conditions.pH, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: assay_conditions.assay_flow_rate, unit: uL/min, canonical_unit: L/s, scale: 1.6666667e-8, log10: false}
+  - {path: assay_conditions.temperature_c, unit: degC, canonical_unit: degC, scale: 1.0, log10: false}
+  - {path: assay_conditions.association_time_s, unit: s, canonical_unit: s, scale: 1.0, log10: false}
+  - {path: assay_conditions.dissociation_time_s, unit: s, canonical_unit: s, scale: 1.0, log10: false}

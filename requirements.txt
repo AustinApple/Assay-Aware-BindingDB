@@ -1,0 +1,15 @@
+numpy>=1.26.0
+pandas>=2.1.0
+scipy>=1.11.0
+pyyaml>=6.0.1
+tqdm>=4.66.0
+requests>=2.31.0
+jsonschema>=4.21.0
+datasets>=2.19.0
+huggingface-hub>=0.23.0
+torch>=2.2.0
+transformers>=4.45.0
+sentence-transformers>=3.0.0
+rdkit>=2023.9.1
+anthropic>=0.34.0
+jupyter>=1.0.0

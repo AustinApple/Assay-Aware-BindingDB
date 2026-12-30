@@ -1,0 +1,95 @@
+assay: rba
+endpoints: [Ki, IC50]
+multi_endpoint: true
+
+model:
+  width: 256
+  heads: 4
+  depth: 1
+  ffn_mult: 4
+  dropout: 0.1
+  head_hidden: 128
+  head_layers: 2
+  mol_head: mlp
+  g_norm: true
+  key_norm: true
+  register: true
+  bypass: true
+  zero_init: true
+  text_input: scaled
+  numeric_embed: mlp
+  field_std: 0.02
+  use_endpoint_embedding: true
+
+training:
+  lr: 5.0e-5
+  mol_lr: 5.0e-5
+  weight_decay: 0.01
+  batch_size: 256
+  max_epochs: 100
+  patience: 6
+  evals_per_epoch: 4
+  ema_epochs: 1.0
+  token_dropout: 0.3
+  bias_lr: 0.05
+  bias_sgd: true
+  bias_warmup_steps: 150
+
+protocol_baseline:
+  lr: 3.0e-4
+  weight_decay: 0.01
+  batch_size: 256
+  max_epochs: 100
+  patience: 20
+
+redacted_fields:
+  - biological_preparation.target_protein
+  - biological_preparation.tissue_or_cell_line
+  - biological_preparation.protein_concentration
+  - radioligand.name
+  - radioligand.concentration_used
+  - radioligand.kd_value.value
+  - radioligand.kd_value.source
+  - test_compound.description
+  - test_compound.concentration_range
+  - nsb_definition.compound_name
+  - nsb_definition.compound_concentration
+  - assay_conditions.equilibrium_confirmed
+  - data_analysis.endpoint_reported
+  - data_analysis.ic50_to_ki_conversion
+  - data_analysis.fitting_model
+  - data_analysis.hill_slope_reported.reported
+  - data_analysis.hill_slope_reported.value
+  - data_analysis.software
+  - data_analysis.replicates.technical_replicates
+  - data_analysis.replicates.independent_experiments
+
+text_fields:
+  - biological_preparation.source_type
+  - biological_preparation.species
+  - radioligand.isotope
+  - test_compound.vehicle_solvent
+  - assay_conditions.assay_format
+  - assay_conditions.buffer_composition
+  - separation_and_detection.separation_method
+  - separation_and_detection.filter_type
+  - separation_and_detection.wash_protocol
+  - separation_and_detection.detection_instrument
+  - separation_and_detection.scintillation_cocktail
+  - __whole_description__
+
+numeric_fields:
+  - {path: biological_preparation.protein_concentration, unit: ug/mL, canonical_unit: g/L, scale: 1.0e-3, log10: true, unit_variant: ug/mL}
+  - {path: biological_preparation.protein_concentration, unit: ug/assay, canonical_unit: g/assay, scale: 1.0e-6, log10: true, unit_variant: ug/assay}
+  - {path: biological_preparation.protein_concentration, unit: ug, canonical_unit: g, scale: 1.0e-6, log10: true, unit_variant: ug}
+  - {path: biological_preparation.protein_concentration, unit: cells/assay, canonical_unit: cells/assay, scale: 1.0, log10: false, unit_variant: cells/assay}
+  - {path: biological_preparation.protein_concentration, unit: cells/mL, canonical_unit: cells/L, scale: 1.0e3, log10: true, unit_variant: cells/mL}
+  - {path: biological_preparation.protein_concentration, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true, unit_variant: nM}
+  - {path: radioligand.concentration_used, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true}
+  - {path: radioligand.specific_activity.value, unit: Ci/mmol, canonical_unit: Ci/mmol, scale: 1.0, log10: false}
+  - {path: nsb_definition.compound_concentration, unit: uM, canonical_unit: M, scale: 1.0e-6, log10: true}
+  - {path: test_compound.concentration_range, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true}
+  - {path: assay_conditions.pH, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: assay_conditions.incubation_temperature, unit: degC, canonical_unit: degC, scale: 1.0, log10: false}
+  - {path: assay_conditions.incubation_time, unit: min, canonical_unit: s, scale: 60.0, log10: false}
+  - {path: assay_conditions.total_assay_volume, unit: uL, canonical_unit: L, scale: 1.0e-6, log10: false}

@@ -1,0 +1,23 @@
+You are an expert scientific reader analyzing a research paper describing {assay_full_name} ({assay_code}) experiments.
+
+Task: Find and extract the COMPLETE VERBATIM text from the paper that describes the experimental protocol for the following BindingDB assay entry.
+
+Assay Description: {assay_description}
+
+Instructions:
+1. Search the paper systematically (Experimental/Materials and Methods first, then Results, figure captions, tables, and Supporting Information if provided).
+2. Extract the COMPLETE ORIGINAL text containing the experimental protocol—including instrument details, biological preparation / immobilization / tracer setup, reagent concentrations, buffer composition and pH, temperature, timing/flow/injection parameters, controls, and data-analysis procedures.
+3. Do NOT summarize or paraphrase; copy exact verbatim passages from the source document.
+4. If the protocol spans multiple sections, capture each section under a descriptive provenance key (e.g., "Materials and Methods - SPR", "Figure 3 caption", "Supporting Information S1").
+5. If the text defers experimental procedures to a cited methods paper (e.g., "as described previously [12]"), locate the exact matching numbered citation in the References section and copy the full citation verbatim into `references_previous`.
+6. If the measurement in the paper was actually performed with a different assay type than {assay_code}, or no protocol is present in the document, return an empty `original_paragraph` object.
+
+Output format (valid JSON only, no markdown fences or extra text):
+{{
+  "original_paragraph": {{
+    "<section_or_source_key>": "<verbatim extracted text>"
+  }},
+  "confidence": "high|medium|low|N/A",
+  "reference_number_in_text": "<citation number(s) or 'none'>",
+  "references_previous": "<full citation from References section or 'none'>"
+}}

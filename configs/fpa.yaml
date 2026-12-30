@@ -1,0 +1,106 @@
+assay: fpa
+endpoints: [Kd, Ki, IC50]
+multi_endpoint: true
+
+model:
+  width: 128
+  heads: 4
+  depth: 1
+  ffn_mult: 4
+  dropout: 0.1
+  head_hidden: 128
+  head_layers: 2
+  mol_head: ghead
+  g_norm: true
+  key_norm: true
+  register: true
+  bypass: true
+  zero_init: true
+  text_input: scaled
+  numeric_embed: mlp
+  field_std: 0.02
+  use_endpoint_embedding: true
+
+training:
+  lr: 5.0e-5
+  mol_lr: 3.0e-4
+  weight_decay: 0.01
+  batch_size: 128
+  max_epochs: 100
+  patience: 20
+  evals_per_epoch: 4
+  ema_epochs: 1.0
+  token_dropout: 0.3
+  bias_lr: 0.05
+  bias_sgd: true
+  bias_warmup_steps: 150
+
+protocol_baseline:
+  lr: 3.0e-4
+  weight_decay: 0.01
+  batch_size: 128
+  max_epochs: 100
+  patience: 20
+
+redacted_fields:
+  - biological_preparation.target_protein
+  - biological_preparation.tissue_or_cell_line
+  - biological_preparation.protein_concentration
+  - fluorescent_tracer.name
+  - fluorescent_tracer.concentration_used
+  - fluorescent_tracer.kd_value.value
+  - fluorescent_tracer.kd_value.source
+  - test_compound.description
+  - test_compound.concentration_range
+  - test_compound.dmso_tolerance_tested
+  - assay_conditions.equilibrium_confirmed
+  - assay_controls.high_signal_control
+  - assay_controls.low_signal_control
+  - assay_controls.positive_control_compound
+  - assay_controls.positive_control_expected_value
+  - assay_controls.z_prime_reported.reported
+  - assay_controls.z_prime_reported.value
+  - detection.assay_window.bound_signal
+  - detection.assay_window.free_signal
+  - detection.assay_window.delta
+  - data_analysis.endpoint_reported
+  - data_analysis.ic50_to_ki_conversion
+  - data_analysis.fitting_model
+  - data_analysis.hill_slope_reported.reported
+  - data_analysis.hill_slope_reported.value
+  - data_analysis.data_normalization
+  - data_analysis.software
+  - data_analysis.replicates.technical_replicates
+  - data_analysis.replicates.independent_experiments
+  - artifact_controls.compound_fluorescence_interference
+  - artifact_controls.compound_aggregation_check
+  - artifact_controls.inner_filter_effect
+  - artifact_controls.orthogonal_assay_confirmation
+
+text_fields:
+  - biological_preparation.source_type
+  - biological_preparation.species
+  - biological_preparation.protein_purity_method
+  - fluorescent_tracer.tracer_type
+  - fluorescent_tracer.fluorophore
+  - test_compound.vehicle_solvent
+  - assay_conditions.assay_format
+  - assay_conditions.plate_type
+  - assay_conditions.buffer_composition
+  - assay_conditions.detergent_used
+  - assay_conditions.order_of_addition
+  - detection.readout_mode
+  - detection.readout_unit
+  - detection.instrument
+  - __whole_description__
+
+numeric_fields:
+  - {path: biological_preparation.protein_concentration, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true}
+  - {path: fluorescent_tracer.concentration_used, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true}
+  - {path: test_compound.concentration_range, unit: uM, canonical_unit: M, scale: 1.0e-6, log10: true}
+  - {path: fluorescent_tracer.excitation_wavelength_nm, unit: nm, canonical_unit: nm, scale: 1.0, log10: false}
+  - {path: fluorescent_tracer.emission_wavelength_nm, unit: nm, canonical_unit: nm, scale: 1.0, log10: false}
+  - {path: assay_conditions.ph, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: assay_conditions.incubation_temperature, unit: degC, canonical_unit: degC, scale: 1.0, log10: false}
+  - {path: assay_conditions.incubation_time, unit: min, canonical_unit: s, scale: 60.0, log10: false}
+  - {path: assay_conditions.total_assay_volume, unit: uL, canonical_unit: L, scale: 1.0e-6, log10: false}

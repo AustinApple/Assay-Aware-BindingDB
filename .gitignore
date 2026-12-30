@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local data, checkpoints, and logs
+data/raw/
+data/reconstructed/
+data/processed/
+data/splits/*.npz
+runs/
+checkpoints/
+*.pt
+*.pth
+*.npy
+*.npz
+*.tsv
+*.csv
+*.jsonl
+*.jsonl.gz
+*.log
+
+# Secrets and OS files
+.env
+.DS_Store
+Thumbs.db
