@@ -30,10 +30,9 @@ Assay-Aware-BindingDB/
 │   ├── reconstruct_bindingdb.py
 │   ├── preprocess.py
 │   └── splits/
-├── extraction/                 # Two-stage LLM extraction, schema validation, and quality evaluation
+├── extraction/                 # Schemas, prompts, schema validation, and extraction-quality evaluation
 │   ├── schemas/                # Assay-specific JSON schemas (itc, spr, rba, fpa)
 │   ├── prompts/                # Stage 1 evidence, Stage 2 JSON synthesis, and LLM judge prompts
-│   ├── extract.py
 │   ├── validate_schema.py
 │   └── evaluate_extraction.py
 ├── features/                   # Boltz-2 vectors, Qwen3 embeddings, numeric parsing, and field redaction
