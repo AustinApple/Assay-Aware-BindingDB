@@ -162,7 +162,8 @@ python features/encode_protocol.py \
 python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant full --seeds 0 1 2 3 4 5 6 7 8 9
 python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant mol  --seeds 0 1 2 3 4 5 6 7 8 9
 
-# One-liner baseline (train.py automatically sets --token-dropout 0.0 when feature_schema.json has oneliner_mode=true, matching Table S11)
+# One-liner baseline (copy aligned Boltz-2 embeddings; train.py automatically sets --token-dropout 0.0 when oneliner_mode=true, matching Table S11)
+cp data/processed/spr/boltz2_g.npy data/processed/spr_oneliner_redacted/boltz2_g.npy
 python train.py --config configs/spr.yaml --data-dir data/processed/spr_oneliner_redacted --splits-dir data/splits --out-dir runs/spr_oneliner --variant full --seeds 0 1 2 3 4 5 6 7 8 9
 
 # Paired PMID-cluster bootstrap (Algorithm S1, N_b = 2,000)
@@ -179,6 +180,20 @@ python evaluation/shuffle_control.py \
   --ckpt-dir runs/spr/full \
   --n-perms 20
 ```
+
+## Dataset Versioning
+
+The Hugging Face dataset (`AustinApple/Assay-Aware-BindingDB`) tracks two key revisions:
+
+- **Manuscript benchmark snapshot (`16fdb4cfc2549de1164330abdb4603a198c93bfc`):** Exact 266,560-record corpus used to generate the reported modeling results in the manuscript and Supporting Information. Retrieve it with:
+  ```bash
+  python data/download_dataset.py --out-dir data/raw --assays itc spr rba fpa --revision 16fdb4cfc2549de1164330abdb4603a198c93bfc
+  ```
+- **Current `main` release (`9152bbaf61b3bdb91210121b831669c5b0273584`):** Applies release-only normalizations while preserving all 266,560 records and 8,968 unique PMIDs:
+  - `9d60098`: condensed 236 sentence-like or quoted free-text strings across 3,762 field values (1.4% of rows) into telegraphic factual phrases to minimize publisher copyright exposure.
+  - `9152bba`: restored `"Nikolovska-Coleska equation"` on 2 FPA records (`reactant_set_id` `58538`, `58539`; redacted in Table S6) for 100% Draft-7 JSON schema compliance across all 266,560 records.
+
+Because protocol embeddings encode the full structured description text, users seeking exact bit-for-bit reproduction of reported embeddings should pin `--revision 16fdb4cfc2549de1164330abdb4603a198c93bfc`.
 
 ## License
 
