@@ -11,14 +11,23 @@
       "properties": {
         "manufacturer": {
           "description": "e.g., GE Healthcare, Cytiva, Biacore AB, PlexArrayTM",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "model": {
           "description": "e.g., Biacore T200, Biacore 8K, BIAcore 3000, PlexArrayTM HT SPRi",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
-      "required": ["manufacturer", "model"]
+      "required": [
+        "manufacturer",
+        "model"
+      ]
     },
     "sensor_chip": {
       "description": "Details about the sensor chip.",
@@ -26,15 +35,30 @@
       "properties": {
         "type": {
           "description": "The type of sensor chip surface.",
-          "type": "string",
-          "examples": ["CM5", "CM7", "SA", "NTA", "CMD500D"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "CM5",
+            "CM7",
+            "SA",
+            "NTA",
+            "CMD500D"
+          ]
         },
         "manufacturer": {
           "description": "e.g., GE Healthcare, XanTec, Biacore",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
-      "required": ["type", "manufacturer"]
+      "required": [
+        "type",
+        "manufacturer"
+      ]
     },
     "immobilization": {
       "description": "Details about the molecule immobilized on the chip (the ligand).",
@@ -42,26 +66,71 @@
       "properties": {
         "ligand_name": {
           "description": "The name of the protein, compound, or molecule attached to the chip.",
-          "type": "string",
-          "examples": ["his-tagged HDAC8", "Biotinylated MEK1", "SARS-CoV-2 Mpro", "Compound UA-18"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "his-tagged HDAC8",
+            "Biotinylated MEK1",
+            "SARS-CoV-2 Mpro",
+            "Compound UA-18"
+          ]
         },
         "strategy": {
           "description": "The chemical or affinity method used for immobilization.",
-          "type": "string",
-          "enum": ["Amine coupling", "SA-Biotin capture", "NTA-His capture", "Thiol coupling", "Aldehyde coupling", "GST capture", "Antibody capture", "Photo-crosslinking", "Direct immobilization", "Other"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Amine coupling",
+            "SA-Biotin capture",
+            "NTA-His capture",
+            "Thiol coupling",
+            "Aldehyde coupling",
+            "GST capture",
+            "Antibody capture",
+            "Photo-crosslinking",
+            "Direct immobilization",
+            "Other",
+            null
+          ]
         },
         "density_ru": {
           "description": "The immobilization level in Response Units (RU). Use a string to capture ranges or approximations.",
-          "type": ["string", "number"],
-          "examples": ["~4900", "6000-8000", "4000", "800-1800"]
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "examples": [
+            "~4900",
+            "6000-8000",
+            "4000",
+            "800-1800"
+          ]
         },
         "concentration_for_immobilization": {
           "description": "The concentration of the ligand used during the immobilization step, in micromolar (uM). Convert from other molar units: mM × 1000, nM / 1000. Return null if the paper reports it in mass units (e.g., ug/mL) without providing a molecular weight for conversion. Use ASCII 'u' in unit strings, not Unicode micro.",
-          "type": ["number", "null"],
-          "examples": [1, 50, 12.5, null]
+          "type": [
+            "number",
+            "null"
+          ],
+          "examples": [
+            1,
+            50,
+            12.5,
+            null
+          ]
         }
       },
-      "required": ["ligand_name", "strategy", "density_ru", "concentration_for_immobilization"]
+      "required": [
+        "ligand_name",
+        "strategy",
+        "density_ru",
+        "concentration_for_immobilization"
+      ]
     },
     "analyte": {
       "description": "Details about the molecule in solution being tested (the analyte).",
@@ -69,16 +138,36 @@
       "properties": {
         "description": {
           "description": "A general description of the analyte(s).",
-          "type": "string",
-          "examples": ["Fragments", "Peptides", "Small molecules", "Compounds", "SARS-CoV-2 S-trimer protein"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Fragments",
+            "Peptides",
+            "Small molecules",
+            "Compounds",
+            "SARS-CoV-2 S-trimer protein"
+          ]
         },
         "concentration_range": {
           "description": "The range of concentrations tested, described as text. Normalize all concentrations to micromolar (uM) using: mM × 1000, nM / 1000. Use ASCII 'u' in unit strings, not Unicode micro.",
-          "type": "string",
-          "examples": ["2000 uM", "5-0.0195 uM", "0.2-100 uM", "9-step, 2-fold, top 0.02 uM"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "2000 uM",
+            "5-0.0195 uM",
+            "0.2-100 uM",
+            "9-step, 2-fold, top 0.02 uM"
+          ]
         }
       },
-      "required": ["description", "concentration_range"]
+      "required": [
+        "description",
+        "concentration_range"
+      ]
     },
     "assay_conditions": {
       "description": "Conditions during the binding (association/dissociation) phase.",
@@ -86,45 +175,111 @@
       "properties": {
         "running_buffer_composition": {
           "description": "The full composition of the running buffer, including additives (e.g., DMSO, Tween). Exclude pH here; use the separate pH field.",
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "pH": {
           "description": "The pH of the running buffer.",
-          "type": "number",
-          "examples": [7.4, 6.0, 7.5]
+          "type": [
+            "number",
+            "null"
+          ],
+          "examples": [
+            7.4,
+            6.0,
+            7.5
+          ]
         },
         "assay_type": {
           "description": "The type of kinetic experiment performed.",
-          "type": "string",
-          "enum": ["Single Cycle Kinetics", "Multi Cycle Kinetics", "Single Cycle Steady-State Affinity", "Multi Cycle Steady-State Affinity", "Screening", "Unknown"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Single Cycle Kinetics",
+            "Multi Cycle Kinetics",
+            "Single Cycle Steady-State Affinity",
+            "Multi Cycle Steady-State Affinity",
+            "Screening",
+            "Unknown",
+            null
+          ]
         },
         "assay_flow_rate": {
           "description": "The flow rate used during analyte injection, in microliters per minute (uL/min).",
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
-
         "temperature_c": {
           "description": "The temperature of the experiment in degrees Celsius (C). Extract the numeric value only (no units); convert from Kelvin by subtracting 273.15. Use a string for ranges (e.g., '20-25'). If no value is given, return 'room temperature' (also for 'ambient temperature') or 'on ice' verbatim.",
-          "type": "string",
-          "examples": ["25", "4", "room temperature"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "25",
+            "4",
+            "room temperature"
+          ]
         },
         "association_time_s": {
           "description": "The contact/association time in seconds. Use a string to capture ranges.",
-          "type": ["string", "number"],
-          "examples": ["60", "120", "70", "30-600"]
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "examples": [
+            "60",
+            "120",
+            "70",
+            "30-600"
+          ]
         },
         "dissociation_time_s": {
           "description": "The dissociation time in seconds. Use a string to capture ranges.",
-          "type": ["string", "number"],
-          "examples": ["240", "420", "600", "100-600", "1800"]
+          "type": [
+            "string",
+            "number",
+            "null"
+          ],
+          "examples": [
+            "240",
+            "420",
+            "600",
+            "100-600",
+            "1800"
+          ]
         },
         "regeneration_solution": {
           "description": "The composition of the solution used to regenerate the chip surface.",
-          "type": "string",
-          "examples": ["None", "10 mM glycine pH 2", "40 mM CHAPS...", "9:1 1M NaCl: Glycerol"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "None",
+            "10 mM glycine pH 2",
+            "40 mM CHAPS...",
+            "9:1 1M NaCl: Glycerol"
+          ]
         }
       },
-      "required": ["running_buffer_composition", "pH", "assay_type", "assay_flow_rate", "temperature_c", "association_time_s", "dissociation_time_s", "regeneration_solution"]
+      "required": [
+        "running_buffer_composition",
+        "pH",
+        "assay_type",
+        "assay_flow_rate",
+        "temperature_c",
+        "association_time_s",
+        "dissociation_time_s",
+        "regeneration_solution"
+      ]
     },
     "data_analysis": {
       "description": "Details about how the raw data was processed and modeled.",
@@ -132,26 +287,70 @@
       "properties": {
         "reference_description": {
           "description": "Description of the reference surface or channel used for subtraction.",
-          "type": "string",
-          "examples": ["Untreated SA surface", "Fc1 (no ligand)", "Reference channels", "Flow-cells 1 and 3"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "Untreated SA surface",
+            "Fc1 (no ligand)",
+            "Reference channels",
+            "Flow-cells 1 and 3"
+          ]
         },
         "subtraction_method": {
           "description": "The method of data normalization.",
-          "type": "string",
-          "enum": ["Double referenced", "Reference subtracted", "Solvent correction", "Background subtracted", "Blank subtracted", "Other"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Double referenced",
+            "Reference subtracted",
+            "Solvent correction",
+            "Background subtracted",
+            "Blank subtracted",
+            "Other",
+            null
+          ]
         },
         "fitting_model": {
           "description": "The kinetic or affinity model used to fit the data.",
-          "type": "string",
-          "enum": ["1:1 Langmuir binding model", "1:1 binding model with mass transport", "Steady-state affinity", "Two-state binding model", "Heterogeneous binding model", "Bivalent analyte model", "Other"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "1:1 Langmuir binding model",
+            "1:1 binding model with mass transport",
+            "Steady-state affinity",
+            "Two-state binding model",
+            "Heterogeneous binding model",
+            "Bivalent analyte model",
+            "Other",
+            null
+          ]
         },
         "software": {
           "description": "The software used for data analysis.",
-          "type": "string",
-          "examples": ["BiaEvaluation 3.0", "GeneData", "Scrubber software, version 2.0c", "Biacore 8K Insight Evaluation Software Version 2.0"]
+          "type": [
+            "string",
+            "null"
+          ],
+          "examples": [
+            "BiaEvaluation 3.0",
+            "GeneData",
+            "Scrubber software, version 2.0c",
+            "Biacore 8K Insight Evaluation Software Version 2.0"
+          ]
         }
       },
-      "required": ["reference_description", "subtraction_method", "fitting_model", "software"]
+      "required": [
+        "reference_description",
+        "subtraction_method",
+        "fitting_model",
+        "software"
+      ]
     }
   },
   "required": [

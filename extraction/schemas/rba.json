@@ -15,7 +15,10 @@
       "properties": {
         "source_type": {
           "description": "The type of biological material used.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "Membrane homogenate",
             "Whole cells",
@@ -23,12 +26,16 @@
             "Purified protein",
             "Cell lysate",
             "Tissue homogenate",
-            "Other"
+            "Other",
+            null
           ]
         },
         "tissue_or_cell_line": {
           "description": "The tissue, cell line, or expression system used.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Rat striatal membranes",
             "CHO-K1 cells stably expressing hD2R",
@@ -39,7 +46,10 @@
         },
         "species": {
           "description": "The species origin of the biological preparation.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Human",
             "Rat",
@@ -50,7 +60,10 @@
         },
         "target_protein": {
           "description": "The receptor or protein target being studied, including isoform or subunit composition if specified.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Dopamine D2 receptor",
             "GABAA (α1β2γ2)",
@@ -61,7 +74,10 @@
         },
         "protein_concentration": {
           "description": "The concentration of membrane protein or cells per well/tube, including units. Heterogeneous field: may be mass-based (ug/well, ug/tube, ug/mL) or cell-count-based (cells/well). Use ASCII 'u' in unit strings, not Unicode micro.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "50 ug/well",
             "20 ug protein/tube",
@@ -84,7 +100,10 @@
       "properties": {
         "name": {
           "description": "The name of the radioligand, including the isotope label.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "[3H]-SCH 23390",
             "[125I]-RTI-55",
@@ -96,14 +115,18 @@
         },
         "isotope": {
           "description": "The radioisotope used for labeling.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "3H",
             "125I",
             "35S",
             "14C",
             "33P",
-            "Other"
+            "Other",
+            null
           ]
         },
         "specific_activity": {
@@ -114,7 +137,8 @@
               "description": "Numeric value of the specific activity. Use a string to capture ranges or approximations.",
               "type": [
                 "string",
-                "number"
+                "number",
+                "null"
               ],
               "examples": [
                 85.5,
@@ -124,12 +148,16 @@
             },
             "unit": {
               "description": "Unit of specific activity.",
-              "type": "string",
+              "type": [
+                "string",
+                "null"
+              ],
               "enum": [
                 "Ci/mmol",
                 "mCi/mmol",
                 "GBq/mmol",
-                "TBq/mmol"
+                "TBq/mmol",
+                null
               ]
             }
           },
@@ -157,7 +185,10 @@
           "properties": {
             "value": {
               "description": "Kd value as a number in nanomolar (nM). Convert from other units: uM × 1000, pM / 1000. Use ASCII 'u' in unit strings, not Unicode micro.",
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ]
             },
             "source": {
               "description": "Whether the Kd was determined in-house or taken from literature. Null if not stated.",
@@ -192,7 +223,10 @@
       "properties": {
         "description": {
           "description": "A general description of the test compound(s).",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Small molecules",
             "Peptides",
@@ -202,7 +236,10 @@
         },
         "concentration_range": {
           "description": "The range of concentrations tested for the competition curve, as a string with all concentrations normalized to micromolar (uM). Convert from other molar units: nM / 1000, pM / 1000000, mM × 1000. Use ASCII 'u' in unit strings, not Unicode micro.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "0.0001-10 uM",
             "10-point, half-log dilution, top 10 uM",
@@ -212,7 +249,10 @@
         },
         "vehicle_solvent": {
           "description": "The solvent used to dissolve the test compounds and its final assay concentration.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "DMSO, final 1%",
             "DMSO, final 0.1%",
@@ -233,7 +273,10 @@
       "properties": {
         "compound_name": {
           "description": "The unlabeled compound used to define 100% displacement (nonspecific binding).",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "SCH 23390",
             "Haloperidol",
@@ -280,7 +323,10 @@
       "properties": {
         "assay_format": {
           "description": "The physical format of the assay.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Filtration (well)",
             "Filtration (tubes)",
@@ -293,7 +339,10 @@
         },
         "buffer_composition": {
           "description": "The full composition of the incubation buffer, including salts and additives. Exclude pH here; use the separate pH field.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "50 mM Tris-HCl, 120 mM NaCl, 5 mM MgCl2, 1 mM EDTA",
             "50 mM HEPES, 10 mM MgCl2, 100 mM NaCl"
@@ -301,7 +350,10 @@
         },
         "pH": {
           "description": "The pH of the incubation buffer.",
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "examples": [
             7.4,
             7.5,
@@ -310,7 +362,10 @@
         },
         "incubation_temperature": {
           "description": "The temperature during incubation in degrees Celsius (C). Extract the numeric value only (no units); convert from Kelvin by subtracting 273.15. Use a string for ranges (e.g., '20-25'). If no value is given, return 'room temperature' (also for 'ambient temperature') or 'on ice' verbatim. If incubation has several steps at different temperatures, return the temperature of the step in which the test compound acts on the target: the final binding equilibration (with the radioligand present) for competition-binding formats, or the enzymatic reaction for activity-coupled formats.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "25",
             "37",
@@ -322,7 +377,8 @@
           "description": "The duration of incubation as a number in minutes. Convert from other units: h × 60, s / 60. Use a string to capture ranges (e.g., '60-120').",
           "type": [
             "string",
-            "number"
+            "number",
+            "null"
           ],
           "examples": [
             60,
@@ -345,7 +401,10 @@
         },
         "total_assay_volume": {
           "description": "The total volume of the assay mixture as a number in microliters (uL). Convert from other units: mL × 1000. Use ASCII 'u' in unit strings, not Unicode micro.",
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "examples": [
             200,
             500,
@@ -370,14 +429,18 @@
       "properties": {
         "separation_method": {
           "description": "The method used to separate bound from free radioligand.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "Rapid vacuum filtration",
             "Harvester filtration",
             "Centrifugation",
             "SPA (no separation)",
             "FlashPlate (no separation)",
-            "Other"
+            "Other",
+            null
           ]
         },
         "filter_type": {
@@ -407,7 +470,10 @@
         },
         "detection_instrument": {
           "description": "The instrument used to measure radioactivity.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "Perkin Elmer MicroBeta2",
             "Beckman LS6500 scintillation counter",
@@ -443,7 +509,10 @@
       "properties": {
         "endpoint_reported": {
           "description": "The primary binding parameter reported in the publication.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "enum": [
             "Ki",
             "IC50",
@@ -453,7 +522,8 @@
             "pKi",
             "pIC50",
             "EC50",
-            "Other"
+            "Other",
+            null
           ]
         },
         "ic50_to_ki_conversion": {
@@ -515,7 +585,10 @@
         },
         "software": {
           "description": "The software used for curve fitting and data analysis.",
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "examples": [
             "GraphPad Prism 9",
             "GraphPad Prism 8",
