@@ -172,6 +172,7 @@ def train_assay_aware_split(
     out_seed_dir: Path,
     device: torch.device,
     max_epochs_override: int | None = None,
+    token_dropout_override: float | None = None,
 ) -> dict[str, Any]:
     seed_everything(train_seed)
     tr_idx, va_idx, te_idx = sp["train"], sp["valid"], sp["test"]
@@ -206,7 +207,15 @@ def train_assay_aware_split(
     patience = int(tcfg.get("patience", 20))
     evals_per_epoch = int(tcfg.get("evals_per_epoch", 4))
     ema_epochs = float(tcfg.get("ema_epochs", 1.0))
-    token_dropout = 0.0 if mol_only else float(tcfg.get("token_dropout", 0.3))
+    if mol_only:
+        token_dropout = 0.0
+    elif token_dropout_override is not None:
+        token_dropout = float(token_dropout_override)
+    elif data.get("oneliner_mode", False):
+        # Table S11: one-liner baseline has a single active text token, trained with token_dropout=0.0
+        token_dropout = 0.0
+    else:
+        token_dropout = float(tcfg.get("token_dropout", 0.3))
     bias_lr = float(tcfg.get("bias_lr", 0.05))
     bias_warmup = int(tcfg.get("bias_warmup_steps", 150))
 
@@ -443,6 +452,7 @@ def load_dataset_bundle(data_dir: Path, need_boltz2: bool = True) -> dict[str, A
         "whole_text_idx": arr["whole_text_idx"].astype(np.int32),
         "text_vectors": np.load(data_dir / "text_vectors.npy").astype(np.float32),
         "slot_specs": schema["numeric_slot_specs"],
+        "oneliner_mode": bool(schema.get("oneliner_mode", False)),
     }
     if need_boltz2:
         bundle["g"] = np.load(data_dir / "boltz2_g.npy").astype(np.float32)
@@ -459,6 +469,7 @@ def main() -> None:
     ap.add_argument("--strategy", choices=["paper_protein", "paper", "random"], default="paper_protein")
     ap.add_argument("--seeds", nargs="+", type=int, default=list(range(10)))
     ap.add_argument("--train-seed-offset", type=int, default=0, help="Offset added to split seed for model init (Table S9)")
+    ap.add_argument("--token-dropout", type=float, default=None, help="Override token_dropout (defaults to 0.0 in oneliner mode, else YAML config)")
     ap.add_argument("--max-epochs", type=int, default=None, help="Optional override of max_epochs from YAML config")
     ap.add_argument("--device", default=None)
     args = ap.parse_args()
@@ -481,7 +492,9 @@ def main() -> None:
         if args.variant == "prot":
             m = train_protocol_split(cfg, s, train_seed, data, sp, seed_dir, device, args.max_epochs)
         else:
-            m = train_assay_aware_split(cfg, args.variant, s, train_seed, data, sp, seed_dir, device, args.max_epochs)
+            m = train_assay_aware_split(
+                cfg, args.variant, s, train_seed, data, sp, seed_dir, device, args.max_epochs, args.token_dropout
+            )
         all_test.append(m["test"])
         t = m["test"]
         print(

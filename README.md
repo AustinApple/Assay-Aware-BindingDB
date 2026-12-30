@@ -104,23 +104,66 @@ python data/preprocess.py \
   --seeds 0 1 2 3 4 5 6 7 8 9
 ```
 
-### 4. Redact, Parse Numerics, and Encode Protocol Embeddings
+### 4. Extract Frozen 128-d Boltz-2 Representations (`boltz2_g.npy`)
+
+Training `Full` and `Mol.` requires the frozen 128-dimensional pair-pooled embedding `g` captured immediately before `AffinityModule.affinity_heads.affinity_out_mlp` in [Boltz-2](https://github.com/jwohlwend/boltz):
 
 ```bash
+# 4a. Generate per-complex Boltz-2 YAML inputs
+python features/extract_boltz2.py \
+  --mode prepare \
+  --cohort data/processed/spr/cohort.csv \
+  --records data/reconstructed/spr.jsonl \
+  --yaml-dir data/boltz2_inputs/spr
+
+# 4b. Run Boltz-2 structure/affinity inference saving affinity_module_inputs, then extract 128-d `g` via forward pre-hook
+python features/extract_boltz2.py \
+  --mode extract \
+  --boltz-results-dir /path/to/boltz_results_spr \
+  --checkpoint /path/to/boltz2_aff.ckpt \
+  --embed-dir data/boltz2_embeddings/spr
+
+# 4c. Align per-record `g` vectors with cohort.csv -> data/processed/spr/boltz2_g.npy
+python features/extract_boltz2.py \
+  --mode collect \
+  --cohort data/processed/spr/cohort.csv \
+  --embed-dir data/boltz2_embeddings/spr \
+  --out-npy data/processed/spr/boltz2_g.npy
+```
+
+> **Direct online hook:** Instead of saving intermediate `affinity_module_inputs`, you can import `capture_g_from_affinity_module` from `features/extract_boltz2.py` (or attach a PyTorch `register_forward_pre_hook` to `affinity_heads.affinity_out_mlp`) directly inside a Boltz-2 inference run.
+
+### 5. Redact, Parse Numerics, and Encode Protocol Embeddings
+
+```bash
+# Structured protocol features (redacted per Table S6)
 python features/encode_protocol.py \
   --config configs/spr.yaml \
   --cohort data/processed/spr/cohort.csv \
   --records data/reconstructed/spr.jsonl \
   --out-dir data/processed/spr \
   --redact
+
+# Optional: BindingDB native one-line DESCRIPTION baseline (Table S11; use --oneliner-redactor llm for Qwen3.5-27B redaction or --no-redact for unredacted)
+python features/encode_protocol.py \
+  --config configs/spr.yaml \
+  --cohort data/processed/spr/cohort.csv \
+  --records data/reconstructed/spr.jsonl \
+  --out-dir data/processed/spr_oneliner_redacted \
+  --oneliner \
+  --redact \
+  --oneliner-redactor rules
 ```
 
-### 5. Train & Evaluate
+### 6. Train & Evaluate
 
 ```bash
 # Train Full (context-conditioned) and Molecular baseline across all 10 seeds
 python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant full --seeds 0 1 2 3 4 5 6 7 8 9
 python train.py --config configs/spr.yaml --data-dir data/processed/spr --splits-dir data/splits --out-dir runs/spr --variant mol  --seeds 0 1 2 3 4 5 6 7 8 9
+
+# One-liner baseline (train.py automatically sets --token-dropout 0.0 when feature_schema.json has oneliner_mode=true, matching Table S11)
+python train.py --config configs/spr.yaml --data-dir data/processed/spr_oneliner_redacted --splits-dir data/splits --out-dir runs/spr_oneliner --variant full --seeds 0 1 2 3 4 5 6 7 8 9
 
 # Paired PMID-cluster bootstrap (Algorithm S1, N_b = 2,000)
 python evaluation/summarize_results.py \
