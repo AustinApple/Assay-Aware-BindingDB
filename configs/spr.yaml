@@ -59,9 +59,9 @@ text_fields:
   - instrument.model
   - sensor_chip.type
   - sensor_chip.manufacturer
-  - immobilization.method
-  - immobilization.buffer
-  - assay_conditions.running_buffer
+  - immobilization.strategy
+  - assay_conditions.running_buffer_composition
+  - assay_conditions.assay_type
   - __whole_description__
 
 numeric_fields:

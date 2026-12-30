@@ -109,7 +109,6 @@ python data/preprocess.py \
 
 ```bash
 python features/encode_protocol.py \
-  --assay spr \
   --config configs/spr.yaml \
   --cohort data/processed/spr/cohort.csv \
   --records data/reconstructed/spr.jsonl \

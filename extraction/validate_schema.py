@@ -58,7 +58,11 @@ def validate_jsonl(assay: str, jsonl_path: Path, max_errors_to_print: int = 10) 
             if isinstance(sd, str):
                 sd = json.loads(sd)
             n_nonnull += 1
-            errs = validate_record(sd, schema)
+            if isinstance(sd, dict) and "pmid" not in sd and rec.get("pmid") is not None:
+                sd_to_check = {"pmid": str(rec["pmid"]), **sd}
+            else:
+                sd_to_check = sd
+            errs = validate_record(sd_to_check, schema)
             if errs:
                 n_invalid += 1
                 if len(sample_errors) < max_errors_to_print:

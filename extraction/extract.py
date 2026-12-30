@@ -11,8 +11,11 @@ Stage 2 (Schema-Guided JSON Synthesis):
     schema (`extraction/schemas/{itc,spr,rba,fpa}.json`) with canonical units
     and strict null handling, followed by schema compliance validation.
 
-Supports local Hugging Face Transformers models (default: `Qwen/Qwen3.5-27B`)
-as well as OpenAI-compatible HTTP inference servers (e.g., vLLM).
+Supports three interchangeable generation backends:
+  - `anthropic`: Anthropic Messages API (Claude models, as used in the manuscript;
+                 requires `ANTHROPIC_API_KEY`).
+  - `openai`:    OpenAI-compatible HTTP inference servers (e.g., vLLM; `--api-base`).
+  - `local`:     Local Hugging Face Transformers causal/multimodal LLM (`--device`).
 """
 from __future__ import annotations
 
@@ -45,6 +48,35 @@ def strip_json_fences(text: str) -> str:
     if start != -1 and end > start:
         return text[start : end + 1]
     return text
+
+
+def call_anthropic(
+    prompt: str,
+    model: str,
+    api_key: str | None = None,
+    max_tokens: int = 4096,
+    temperature: float = 0.0,
+) -> str:
+    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise RuntimeError("ANTHROPIC_API_KEY environment variable is required for --backend anthropic")
+    url = "https://api.anthropic.com/v1/messages"
+    payload = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+    }
+    req = request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+    with request.urlopen(req, timeout=300) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    parts = [blk.get("text", "") for blk in data.get("content", []) if blk.get("type") == "text"]
+    return "\n".join(parts)
 
 
 def call_openai_compatible(
@@ -113,6 +145,7 @@ def run_two_step_extraction(
     paper_text: str,
     assay_description: str,
     generate_fn,
+    pmid: int | str | None = None,
 ) -> dict[str, Any]:
     """Execute Stage 1 (evidence extraction) and Stage 2 (JSON synthesis) for one entry."""
     schema_path = ROOT / "schemas" / f"{assay}.json"
@@ -151,7 +184,11 @@ def run_two_step_extraction(
     raw2 = generate_fn(p2)
     stage2 = json.loads(strip_json_fences(raw2))
     sd = stage2.get("structured_description")
-    errors = [] if sd is None else validate_record(sd, schema)
+    if isinstance(sd, dict) and pmid is not None and "pmid" not in sd:
+        sd_to_validate = {"pmid": str(pmid), **sd}
+    else:
+        sd_to_validate = sd
+    errors = [] if sd is None else validate_record(sd_to_validate, schema)
 
     return {
         "original_paragraph": paragraphs,
@@ -167,13 +204,18 @@ def main() -> None:
     ap.add_argument("--assay", required=True, choices=list(ASSAY_NAMES))
     ap.add_argument("--input-jsonl", type=Path, required=True, help="JSONL with reactant_set_id, pmid, DESCRIPTION, paper_text")
     ap.add_argument("--out-jsonl", type=Path, required=True)
-    ap.add_argument("--model", default="Qwen/Qwen3.5-27B")
-    ap.add_argument("--api-base", default=None, help="Optional OpenAI-compatible base URL (e.g. http://localhost:8000/v1)")
-    ap.add_argument("--device", default="cuda:0")
+    ap.add_argument("--backend", choices=["anthropic", "openai", "local"], default="anthropic")
+    ap.add_argument("--model", required=True, help="Model identifier (e.g. Claude model ID, vLLM model name, or HF repo)")
+    ap.add_argument("--api-base", default=None, help="OpenAI-compatible base URL (required for --backend openai)")
+    ap.add_argument("--device", default="cuda:0", help="Torch device for --backend local")
     ap.add_argument("--strip-evidence", action="store_true", help="Drop original_paragraph from output for public release")
     args = ap.parse_args()
 
-    if args.api_base:
+    if args.backend == "anthropic":
+        gen = lambda prompt: call_anthropic(prompt, model=args.model)
+    elif args.backend == "openai":
+        if not args.api_base:
+            ap.error("--api-base is required when --backend openai")
         api_key = os.environ.get("OPENAI_API_KEY")
         gen = lambda prompt: call_openai_compatible(prompt, model=args.model, base_url=args.api_base, api_key=api_key)
     else:
@@ -193,6 +235,7 @@ def main() -> None:
                 paper_text=item["paper_text"],
                 assay_description=item.get("DESCRIPTION", ""),
                 generate_fn=gen,
+                pmid=item.get("pmid"),
             )
             out = {
                 "reactant_set_id": item["reactant_set_id"],

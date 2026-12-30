@@ -44,20 +44,41 @@ def seed_everything(seed: int) -> None:
         torch.cuda.manual_seed_all(seed)
 
 
-def _split_weight_decay_params(
+def _build_adamw_param_groups(
     model: AssayAwareModel,
     bias_param: nn.Parameter,
-) -> tuple[list[nn.Parameter], list[nn.Parameter]]:
-    decay, no_decay = [], []
+    lr: float,
+    mol_lr: float,
+    weight_decay: float,
+) -> list[dict[str, Any]]:
+    """Build AdamW parameter groups with weight decay on 2D+ weight matrices only
+    and a separate learning rate (`mol_lr`) for `molecular_head` (Table S8)."""
+    mol_decay, mol_no_decay = [], []
+    other_decay, other_no_decay = [], []
     bias_id = id(bias_param)
     for name, param in model.named_parameters():
         if not param.requires_grad or id(param) == bias_id:
             continue
-        if param.ndim >= 2 and "emb" not in name.lower():
-            decay.append(param)
+        is_mol = name.startswith("molecular_head.")
+        use_decay = param.ndim >= 2 and "emb" not in name.lower()
+        if is_mol and use_decay:
+            mol_decay.append(param)
+        elif is_mol:
+            mol_no_decay.append(param)
+        elif use_decay:
+            other_decay.append(param)
         else:
-            no_decay.append(param)
-    return decay, no_decay
+            other_no_decay.append(param)
+    groups = []
+    if mol_decay:
+        groups.append({"params": mol_decay, "lr": mol_lr, "weight_decay": weight_decay})
+    if mol_no_decay:
+        groups.append({"params": mol_no_decay, "lr": mol_lr, "weight_decay": 0.0})
+    if other_decay:
+        groups.append({"params": other_decay, "lr": lr, "weight_decay": weight_decay})
+    if other_no_decay:
+        groups.append({"params": other_no_decay, "lr": lr, "weight_decay": 0.0})
+    return groups
 
 
 class ExponentialMovingAverage:
@@ -177,7 +198,8 @@ def train_assay_aware_split(
     ).to(device)
 
     tcfg = cfg.get("training", {})
-    lr = float(tcfg.get("mol_lr", tcfg.get("lr", 1e-4)) if mol_only else tcfg.get("lr", 1e-4))
+    lr = float(tcfg.get("lr", 1e-4))
+    mol_lr = float(tcfg.get("mol_lr", lr))
     wd = float(tcfg.get("weight_decay", 0.01))
     batch_size = int(tcfg.get("batch_size", 64))
     max_epochs = int(max_epochs_override if max_epochs_override is not None else tcfg.get("max_epochs", 100))
@@ -189,15 +211,8 @@ def train_assay_aware_split(
     bias_warmup = int(tcfg.get("bias_warmup_steps", 150))
 
     bias_param = model.output_bias_parameter()
-    decay_params, no_decay_params = _split_weight_decay_params(model, bias_param)
-    opt_main = torch.optim.AdamW(
-        [
-            {"params": decay_params, "weight_decay": wd},
-            {"params": no_decay_params, "weight_decay": 0.0},
-        ],
-        lr=lr,
-        betas=(0.9, 0.999),
-    )
+    param_groups = _build_adamw_param_groups(model, bias_param, lr=lr, mol_lr=mol_lr, weight_decay=wd)
+    opt_main = torch.optim.AdamW(param_groups, lr=lr, betas=(0.9, 0.999))
     opt_bias = torch.optim.SGD([bias_param], lr=bias_lr)
 
     n_tr = len(tr_idx)
