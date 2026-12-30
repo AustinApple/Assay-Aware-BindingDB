@@ -139,17 +139,6 @@ python evaluation/shuffle_control.py \
   --n-perms 20
 ```
 
-## Benchmark Summary (Paper + Protein Split, 10 Seeds)
-
-| Assay | Variant | MSE $\downarrow$ | $R_p$ $\uparrow$ | c-index $\uparrow$ |
-| :--- | :--- | :---: | :---: | :---: |
-| **ITC** | Full / Mol. / Prot. | 1.494 / **1.461** / 1.745 | 0.427 / **0.431** / 0.036 | 0.646 / **0.647** / 0.519 |
-| **SPR** | Full / Mol. / Prot. | **1.718\*** / 2.174 / 2.540 | **0.619\*** / 0.488 / 0.337 | **0.719\*** / 0.670 / 0.615 |
-| **RBA** | Full / Mol. / Prot. | 1.445 / **1.378\*** / 2.220 | 0.492 / **0.512** / 0.055 | 0.669 / **0.679** / 0.509 |
-| **FPA** | Full / Mol. / Prot. | **1.275\*** / 1.332 / 1.996 | **0.615\*** / 0.593 / 0.236 | **0.723\*** / 0.715 / 0.575 |
-
-`*` denotes $p < 0.05$ (SPR: $p < 0.001$) in a two-sided paired PMID-cluster bootstrap ($N_b = 2{,}000$) between Full and Mol.
-
 ## License
 
 This repository's code is released under the [MIT License](LICENSE). Underlying BindingDB data and referenced publications remain subject to their respective licenses.
