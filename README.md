@@ -172,13 +172,15 @@ python evaluation/summarize_results.py \
   --preds-b runs/spr/mol \
   --n-boot 2000
 
-# SPR paper-level test-time protocol-shuffling negative control
+# SPR paper-level test-time protocol-shuffling negative control (Table S10, paired PMID-cluster bootstrap)
 python evaluation/shuffle_control.py \
   --config configs/spr.yaml \
   --data-dir data/processed/spr \
   --splits-dir data/splits \
   --ckpt-dir runs/spr/full \
-  --n-perms 20
+  --mol-preds-dir runs/spr/mol \
+  --n-perms 20 \
+  --n-boot 2000
 ```
 
 ## License
