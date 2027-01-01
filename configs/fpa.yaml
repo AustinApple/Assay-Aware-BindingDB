@@ -104,3 +104,20 @@ numeric_fields:
   - {path: assay_conditions.incubation_temperature, unit: degC, canonical_unit: degC, scale: 1.0, log10: false}
   - {path: assay_conditions.incubation_time, unit: min, canonical_unit: s, scale: 60.0, log10: false}
   - {path: assay_conditions.total_assay_volume, unit: uL, canonical_unit: L, scale: 1.0e-6, log10: false}
+
+# Additional explicit numeric slots appended when running unredacted ablation (`--no-redact`, Table S13; 46 slots total)
+unredacted_extra_numeric_fields:
+  - {path: fluorescent_tracer.kd_value.value, unit: nM, canonical_unit: M, scale: 1.0e-9, log10: true}
+  - {path: assay_controls.z_prime_reported.value, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: data_analysis.hill_slope_reported.value, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: data_analysis.replicates.independent_experiments, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: data_analysis.replicates.technical_replicates, unit: "1", canonical_unit: "1", scale: 1.0, log10: false}
+  - {path: detection.assay_window.bound_signal, unit: mP, canonical_unit: mP, scale: 1.0, log10: false, unit_variant: mP}
+  - {path: detection.assay_window.bound_signal, unit: r, canonical_unit: r, scale: 1.0, log10: false, unit_variant: r}
+  - {path: detection.assay_window.bound_signal, unit: mA, canonical_unit: mA, scale: 1.0, log10: false, unit_variant: mA}
+  - {path: detection.assay_window.free_signal, unit: mP, canonical_unit: mP, scale: 1.0, log10: false, unit_variant: mP}
+  - {path: detection.assay_window.free_signal, unit: r, canonical_unit: r, scale: 1.0, log10: false, unit_variant: r}
+  - {path: detection.assay_window.free_signal, unit: mA, canonical_unit: mA, scale: 1.0, log10: false, unit_variant: mA}
+  - {path: detection.assay_window.delta, unit: mP, canonical_unit: mP, scale: 1.0, log10: false, unit_variant: mP}
+  - {path: detection.assay_window.delta, unit: r, canonical_unit: r, scale: 1.0, log10: false, unit_variant: r}
+  - {path: detection.assay_window.delta, unit: mA, canonical_unit: mA, scale: 1.0, log10: false, unit_variant: mA}

@@ -171,7 +171,9 @@ def build_protocol_features(
         descriptions.append(rec.get("structured_description"))
 
     redacted_paths = load_redacted_fields(cfg) if redact else set()
-    numeric_specs = cfg.get("numeric_fields", [])
+    numeric_specs = list(cfg.get("numeric_fields", []))
+    if not redact and not oneliner_mode:
+        numeric_specs.extend(cfg.get("unredacted_extra_numeric_fields", []))
     text_fields = list(cfg.get("text_fields", ["__whole_description__"]))
     whole_col = text_fields.index("__whole_description__") if "__whole_description__" in text_fields else len(text_fields) - 1
 

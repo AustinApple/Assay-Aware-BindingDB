@@ -2,9 +2,11 @@
 """Numeric protocol field parsing, unit normalization, and train-only standardization.
 
 Each configured numeric field produces a `(lower, upper)` slot pair:
-  - A reported range populates both `lower` and `upper`.
+  - A reported range (or dilution-series specification with top concentration, fold
+    factor, and step count) populates `(lower, upper)`.
   - A single reported scalar populates both `lower` and `upper` identically.
-  - Missing or redacted fields produce `(NaN, NaN)` and are masked (`mask=False`).
+  - Missing, unparseable, or redacted fields produce `(NaN, NaN)` and are masked
+    (`mask=False`).
 
 Standardization (`TrainScaler`) is always fit strictly on the training split of each
 seed after applying optional `log10(value * scale)` transforms, ensuring zero data
@@ -21,59 +23,57 @@ import numpy as np
 from features.redact import get_nested_value, is_null_value
 
 _NUM_RE = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
-_RANGE_RE = re.compile(
-    rf"({_NUM_RE})\s*(?:to|–|—|-|~|\.\.)\s*({_NUM_RE})",
-    re.IGNORECASE,
-)
-_PM_RE = re.compile(rf"({_NUM_RE})\s*(?:±|\+/-)\s*({_NUM_RE})")
-_SINGLE_RE = re.compile(rf"({_NUM_RE})")
 
-# Unit conversion factors into canonical SI-like base units within each physical dimension
+# Case-sensitive keys for molarity (`nM`) vs wavelength (`nm`) and FP anisotropy (`r`, `mP`, `mA`)
 _UNIT_DIMS: dict[str, tuple[str, float]] = {
-    # Molarity -> M
-    "m": ("molar", 1.0),
-    "mm": ("molar", 1e-3),
-    "um": ("molar", 1e-6),
-    "µm": ("molar", 1e-6),
-    "μm": ("molar", 1e-6),
-    "nm": ("molar", 1e-9),
-    "pm": ("molar", 1e-12),
-    "fm": ("molar", 1e-15),
+    # Molarity -> M (case-sensitive prefix + M)
+    "M": ("molar", 1.0),
+    "mM": ("molar", 1e-3),
+    "uM": ("molar", 1e-6),
+    "nM": ("molar", 1e-9),
+    "pM": ("molar", 1e-12),
+    "fM": ("molar", 1e-15),
+    # Wavelength -> nm (lowercase nm)
+    "nm": ("wavelength", 1.0),
     # Volume -> L
-    "l": ("volume", 1.0),
+    "L": ("volume", 1.0),
+    "mL": ("volume", 1e-3),
     "ml": ("volume", 1e-3),
+    "uL": ("volume", 1e-6),
     "ul": ("volume", 1e-6),
-    "µl": ("volume", 1e-6),
-    "μl": ("volume", 1e-6),
+    "nL": ("volume", 1e-9),
     "nl": ("volume", 1e-9),
     # Mass -> g
     "g": ("mass", 1.0),
     "mg": ("mass", 1e-3),
     "ug": ("mass", 1e-6),
-    "µg": ("mass", 1e-6),
-    "μg": ("mass", 1e-6),
     "ng": ("mass", 1e-9),
     # Mass concentration -> g/L
+    "g/L": ("mass_conc", 1.0),
     "g/l": ("mass_conc", 1.0),
+    "mg/mL": ("mass_conc", 1.0),
     "mg/ml": ("mass_conc", 1.0),
+    "ug/mL": ("mass_conc", 1e-3),
     "ug/ml": ("mass_conc", 1e-3),
-    "µg/ml": ("mass_conc", 1e-3),
-    "μg/ml": ("mass_conc", 1e-3),
+    "ng/mL": ("mass_conc", 1e-6),
     "ng/ml": ("mass_conc", 1e-6),
+    "ug/uL": ("mass_conc", 1.0),
     "ug/ul": ("mass_conc", 1.0),
+    "mg/L": ("mass_conc", 1e-3),
     "mg/l": ("mass_conc", 1e-3),
     # Mass per assay -> g/assay
     "mg/assay": ("mass_per_assay", 1e-3),
     "ug/assay": ("mass_per_assay", 1e-6),
-    "µg/assay": ("mass_per_assay", 1e-6),
-    "μg/assay": ("mass_per_assay", 1e-6),
     "ug/well": ("mass_per_assay", 1e-6),
-    "µg/well": ("mass_per_assay", 1e-6),
     "ug/tube": ("mass_per_assay", 1e-6),
-    "µg/tube": ("mass_per_assay", 1e-6),
+    "ug protein/assay": ("mass_per_assay", 1e-6),
+    "ug protein/well": ("mass_per_assay", 1e-6),
+    "ug protein/tube": ("mass_per_assay", 1e-6),
     "ng/assay": ("mass_per_assay", 1e-9),
     # Cell concentration / count
+    "cells/mL": ("cell_conc", 1.0),
     "cells/ml": ("cell_conc", 1.0),
+    "cells/L": ("cell_conc", 1e-3),
     "cells/l": ("cell_conc", 1e-3),
     "cells/assay": ("cell_count", 1.0),
     "cells/well": ("cell_count", 1.0),
@@ -95,87 +95,159 @@ _UNIT_DIMS: dict[str, tuple[str, float]] = {
     "hour": ("time", 3600.0),
     "hours": ("time", 3600.0),
     # Flow rate -> L/s
+    "uL/min": ("flow", 1e-6 / 60.0),
     "ul/min": ("flow", 1e-6 / 60.0),
-    "µl/min": ("flow", 1e-6 / 60.0),
-    "μl/min": ("flow", 1e-6 / 60.0),
+    "mL/min": ("flow", 1e-3 / 60.0),
     "ml/min": ("flow", 1e-3 / 60.0),
+    "uL/s": ("flow", 1e-6),
     "ul/s": ("flow", 1e-6),
-    "µl/s": ("flow", 1e-6),
     # Specific activity -> Ci/mmol
+    "Ci/mmol": ("spec_act", 1.0),
     "ci/mmol": ("spec_act", 1.0),
-    "gbq/mmol": ("spec_act", 1.0 / 37.0),
-    "tbq/mmol": ("spec_act", 1000.0 / 37.0),
-    # Wavelength -> nm
-    "nm_wave": ("wavelength", 1.0),
-    # Direct dimensionless / named units
+    "mCi/mmol": ("spec_act", 1e-3),
+    "GBq/mmol": ("spec_act", 1.0 / 37.0),
+    "TBq/mmol": ("spec_act", 1000.0 / 37.0),
+    # Assay window readouts (FPA)
+    "mP": ("fp_mp", 1.0),
+    "mA": ("fp_ma", 1.0),
+    "r": ("fp_r", 1.0),
+    # Direct named units
+    "RU": ("ru", 1.0),
     "ru": ("ru", 1.0),
     "rpm": ("rpm", 1.0),
-    "degc": ("temp", 1.0),
-    "°c": ("temp", 1.0),
-    "c": ("temp", 1.0),
+    "degC": ("temp", 1.0),
+    "°C": ("temp", 1.0),
+    "C": ("temp", 1.0),
+    "K": ("temp_k", 1.0),
     "1": ("dimless", 1.0),
 }
 
+_UNIT_TOKENS_ORDERED = sorted(
+    [k for k in _UNIT_DIMS if k != "1"],
+    key=len,
+    reverse=True,
+)
+_UNIT_ALT_RE = "|".join(re.escape(u) for u in _UNIT_TOKENS_ORDERED)
 
-def _normalize_unit_token(u: str) -> str:
-    s = u.strip().replace("μ", "µ").replace(" ", "").lower()
-    s = s.replace("µm", "um").replace("µl", "ul").replace("µg", "ug")
+# Regexes for explicit unit-tagged values and ranges
+_QUANT_RANGE_RE = re.compile(
+    rf"({_NUM_RE})\s*({_UNIT_ALT_RE})?\s*(?:to|–|—|-|~|\.\.)\s*({_NUM_RE})\s*({_UNIT_ALT_RE})(?![A-Za-z/])"
+)
+_QUANT_SINGLE_RE = re.compile(rf"({_NUM_RE})\s*({_UNIT_ALT_RE})(?![A-Za-z/])")
+_BARE_RANGE_RE = re.compile(rf"({_NUM_RE})\s*(?:to|–|—|-|~|\.\.)\s*({_NUM_RE})", re.IGNORECASE)
+_PM_RE = re.compile(rf"({_NUM_RE})\s*(?:±|\+/-)\s*({_NUM_RE})\s*({_UNIT_ALT_RE})?(?![A-Za-z/])")
+_SINGLE_RE = re.compile(rf"({_NUM_RE})")
+
+# Dilution series patterns (e.g. "9-step, 2-fold, top 0.02 uM" or "10-point, half-log dilution, top 50 uM")
+_STEPS_RE = re.compile(r"\b(\d+)\s*[- ]?(?:step|steps|point|points|concentrations?|dilutions?)\b", re.IGNORECASE)
+_FOLD_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*[- ]?fold\b", re.IGNORECASE)
+_HALFLOG_RE = re.compile(r"\bhalf[- ]?log\b", re.IGNORECASE)
+_TOP_QUANT_RE = re.compile(
+    rf"\b(?:top|highest|max(?:imum)?|up\s+to|starting\s+at)\s*(?:of\s*)?({_NUM_RE})\s*({_UNIT_ALT_RE})(?![A-Za-z/])",
+    re.IGNORECASE,
+)
+
+_REPLICATE_WORDS = {
+    "singlicate": 1.0,
+    "single": 1.0,
+    "duplicate": 2.0,
+    "duplicates": 2.0,
+    "triplicate": 3.0,
+    "triplicates": 3.0,
+    "quadruplicate": 4.0,
+    "quadruplicates": 4.0,
+}
+
+
+def _clean_text(text: str) -> str:
+    s = text.strip().replace("μ", "u").replace("µ", "u")
+    # Remove thousands commas inside integers (e.g. "100,000" -> "100000")
+    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
+    # Normalize "ug protein/tube" spacing
+    s = re.sub(r"\s+", " ", s)
     return s
 
 
-def _detect_unit_in_text(text: str, target_unit: str) -> str | None:
-    """Detect a unit token inside a free-text quantity string."""
-    t_norm = text.replace("μ", "µ").replace(" ", "").lower()
-    t_norm = t_norm.replace("µ", "u")
-    target_norm = _normalize_unit_token(target_unit)
-    # Match longer compound units first
-    candidates = [
-        "cells/assay", "cells/well", "cells/tube", "cells/ml", "cells/l",
-        "mg/assay", "ug/assay", "ng/assay", "ug/well", "ug/tube",
-        "mg/ml", "ug/ml", "ng/ml", "ug/ul", "g/l", "mg/l",
-        "ci/mmol", "gbq/mmol", "tbq/mmol",
-        "ul/min", "ml/min", "ul/s",
-        "hours", "hour", "hrs", "hr", "minutes", "minute", "mins", "min", "seconds", "second", "secs", "sec",
-        "rpm", "ru", "°c", "degc",
-        "mm", "um", "nm", "pm", "fm",
-        "ml", "ul", "nl",
-        "mg", "ug", "ng",
-        "ms",
-    ]
-    for cand in candidates:
-        if re.search(rf"(?<![a-z]){re.escape(cand)}(?![a-z])", t_norm):
-            return cand
-    # Single-letter units require stricter word-boundary checks
-    for cand in ("m", "l", "g", "s", "h", "c"):
-        if re.search(rf"(?:\d|\s){cand}(?![a-z/])", t_norm):
-            return cand
-    return target_norm if target_norm in _UNIT_DIMS else None
-
-
-def _convert_value(val: float, src_unit: str | None, target_unit: str) -> float | None:
-    t_norm = _normalize_unit_token(target_unit)
-    if t_norm in ("1", "degc", "ru", "rpm", "nm"):
-        # Handle wavelength nm separately from nanomolar nm
-        if t_norm == "nm":
-            return val
-        if t_norm == "degc" and src_unit and src_unit.lower() in ("k", "kelvin"):
-            return val - 273.15
-        if src_unit is None:
-            return val
-        if _normalize_unit_token(src_unit) == t_norm or t_norm == "1":
-            return val
-    if src_unit is None:
-        return val
-    s_norm = _normalize_unit_token(src_unit)
-    if s_norm == t_norm:
-        return val
-    if s_norm in _UNIT_DIMS and t_norm in _UNIT_DIMS:
-        s_dim, s_fac = _UNIT_DIMS[s_norm]
-        t_dim, t_fac = _UNIT_DIMS[t_norm]
-        if s_dim == t_dim:
-            return val * (s_fac / t_fac)
+def _lookup_unit(u: str | None) -> tuple[str, float] | None:
+    if u is None:
         return None
-    return val
+    u_c = u.strip().replace("μ", "u").replace("µ", "u")
+    if u_c in _UNIT_DIMS:
+        return _UNIT_DIMS[u_c]
+    # Case-insensitive fallback ONLY for non-ambiguous units (never confuse nm with nM)
+    if u_c.lower() == "nm":
+        return None
+    for k, v in _UNIT_DIMS.items():
+        if k.lower() == u_c.lower() and k not in ("nm", "nM", "M", "m", "r", "C", "K", "L", "g", "s", "h"):
+            return v
+    return None
+
+
+def _convert_value(val: float, src_unit: str | None, target_unit: str, require_unit_match: bool = False) -> float | None:
+    t_info = _lookup_unit(target_unit)
+    if t_info is None:
+        return val
+    t_dim, t_fac = t_info
+
+    if src_unit is None:
+        if require_unit_match:
+            return None
+        return val
+
+    s_info = _lookup_unit(src_unit)
+    if s_info is None:
+        return None if require_unit_match else val
+    s_dim, s_fac = s_info
+
+    if t_dim == "temp" and s_dim == "temp_k":
+        return val - 273.15
+    if s_dim == t_dim:
+        return val * (s_fac / t_fac)
+    if t_dim == "dimless":
+        return val
+    return None
+
+
+def _parse_dilution_series(text: str, target_unit: str) -> tuple[float, float] | None:
+    """Parse dilution-series descriptions such as:
+      - '9-step, 2-fold, top 0.02 uM'
+      - '10-point, half-log dilution, top 50 uM'
+      - '12 concentrations, 3-fold serial dilution' (no concentration -> returns (nan, nan))
+    """
+    has_dilution_cue = bool(
+        re.search(r"\b(?:serial\s+dilution|dilution|fold|half[- ]?log|-step|-point|concentrations?)\b", text, re.IGNORECASE)
+    )
+    if not has_dilution_cue:
+        return None
+
+    m_top = _TOP_QUANT_RE.search(text)
+    if not m_top:
+        # Check if any unit-tagged concentration exists at all; if NOT, it's count-only ("12 concentrations, 3-fold")
+        m_any = _QUANT_SINGLE_RE.search(text)
+        if not m_any:
+            return (math.nan, math.nan)
+        top_val_raw, top_unit = float(m_any.group(1)), m_any.group(2)
+    else:
+        top_val_raw, top_unit = float(m_top.group(1)), m_top.group(2)
+
+    top_conv = _convert_value(top_val_raw, top_unit, target_unit, require_unit_match=True)
+    if top_conv is None or not math.isfinite(top_conv) or top_conv <= 0.0:
+        return (math.nan, math.nan)
+
+    m_steps = _STEPS_RE.search(text)
+    n_steps = int(m_steps.group(1)) if m_steps else None
+    fold: float | None = None
+    if _HALFLOG_RE.search(text):
+        fold = math.sqrt(10.0)
+    else:
+        m_fold = _FOLD_RE.search(text)
+        if m_fold:
+            fold = float(m_fold.group(1))
+
+    if n_steps and n_steps >= 2 and fold and fold > 1.0:
+        lo_conv = top_conv / (fold ** (n_steps - 1))
+        return (min(lo_conv, top_conv), max(lo_conv, top_conv))
+    return (top_conv, top_conv)
 
 
 def parse_range_and_unit(
@@ -183,7 +255,7 @@ def parse_range_and_unit(
     target_unit: str,
     require_unit_match: bool = False,
 ) -> tuple[float, float]:
-    """Parse a raw scalar, range, or dict into `(lower, upper)` in `target_unit`."""
+    """Parse a raw scalar, range, dilution string, or dict into `(lower, upper)` in `target_unit`."""
     if is_null_value(raw):
         return (math.nan, math.nan)
 
@@ -194,13 +266,12 @@ def parse_range_and_unit(
         return (v, v) if math.isfinite(v) else (math.nan, math.nan)
 
     if isinstance(raw, dict):
-        # Handle {"value": ..., "unit": ...} or {"low": ..., "high": ...}
         if "value" in raw:
             sub_unit = raw.get("unit")
             lo, hi = parse_range_and_unit(raw["value"], target_unit, require_unit_match=False)
             if sub_unit:
-                c_lo = _convert_value(lo, str(sub_unit), target_unit) if math.isfinite(lo) else None
-                c_hi = _convert_value(hi, str(sub_unit), target_unit) if math.isfinite(hi) else None
+                c_lo = _convert_value(lo, str(sub_unit), target_unit, require_unit_match=require_unit_match) if math.isfinite(lo) else None
+                c_hi = _convert_value(hi, str(sub_unit), target_unit, require_unit_match=require_unit_match) if math.isfinite(hi) else None
                 if c_lo is None or c_hi is None:
                     return (math.nan, math.nan)
                 return (min(c_lo, c_hi), max(c_lo, c_hi))
@@ -211,53 +282,81 @@ def parse_range_and_unit(
             lo = float(lo_raw) if lo_raw is not None else float(hi_raw)
             hi = float(hi_raw) if hi_raw is not None else float(lo_raw)
             sub_unit = raw.get("unit")
-            c_lo = _convert_value(lo, str(sub_unit) if sub_unit else None, target_unit)
-            c_hi = _convert_value(hi, str(sub_unit) if sub_unit else None, target_unit)
+            c_lo = _convert_value(lo, str(sub_unit) if sub_unit else None, target_unit, require_unit_match=require_unit_match)
+            c_hi = _convert_value(hi, str(sub_unit) if sub_unit else None, target_unit, require_unit_match=require_unit_match)
             if c_lo is None or c_hi is None:
                 return (math.nan, math.nan)
             return (min(c_lo, c_hi), max(c_lo, c_hi))
         return (math.nan, math.nan)
 
-    text = str(raw).strip()
-    if not text or text.lower() in ("not_reported", "none", "null", "n/a", "room temperature"):
-        if text.lower() == "room temperature" and _normalize_unit_token(target_unit) == "degc":
-            return (22.0, 25.0)
+    text = _clean_text(str(raw))
+    low_t = text.lower()
+    if not text or low_t in ("not_reported", "not specified", "none", "null", "n/a"):
         return (math.nan, math.nan)
 
-    detected_unit = _detect_unit_in_text(text, target_unit)
-    if require_unit_match:
-        t_norm = _normalize_unit_token(target_unit)
-        if detected_unit is None:
-            return (math.nan, math.nan)
-        s_norm = _normalize_unit_token(detected_unit)
-        if s_norm not in _UNIT_DIMS or t_norm not in _UNIT_DIMS:
-            return (math.nan, math.nan)
-        if _UNIT_DIMS[s_norm][0] != _UNIT_DIMS[t_norm][0]:
+    t_info = _lookup_unit(target_unit)
+    t_dim = t_info[0] if t_info else "dimless"
+
+    # Qualitative temperatures
+    if t_dim == "temp":
+        if low_t in ("room temperature", "ambient temperature", "rt"):
+            return (22.0, 25.0)
+        if low_t in ("on ice", "ice-cold", "ice"):
+            return (0.0, 0.0)
+
+    # Word-form replicates ("Duplicate", "Triplicate", etc.)
+    if t_dim == "dimless" and low_t in _REPLICATE_WORDS:
+        v = _REPLICATE_WORDS[low_t]
+        return (v, v)
+
+    # 1. Explicit unit-tagged range (e.g., "0.0001-10 uM", "5-0.0195 uM", "10 nM - 10 uM")
+    m_qr = _QUANT_RANGE_RE.search(text)
+    if m_qr:
+        a, ua, b, ub = float(m_qr.group(1)), m_qr.group(2), float(m_qr.group(3)), m_qr.group(4)
+        ua = ua or ub
+        ca = _convert_value(a, ua, target_unit, require_unit_match=True)
+        cb = _convert_value(b, ub, target_unit, require_unit_match=True)
+        if ca is not None and cb is not None and math.isfinite(ca) and math.isfinite(cb):
+            return (min(ca, cb), max(ca, cb))
+        if require_unit_match:
             return (math.nan, math.nan)
 
-    # Try +/- first (treat center value as scalar)
+    # 2. Dilution-series specifications (only for molarity / concentration fields)
+    if t_dim in ("molar", "mass_conc"):
+        dil = _parse_dilution_series(text, target_unit)
+        if dil is not None:
+            return dil
+
+    # 3. +/- scalar with optional unit
     m_pm = _PM_RE.search(text)
     if m_pm:
         v = float(m_pm.group(1))
-        cv = _convert_value(v, detected_unit, target_unit)
+        u = m_pm.group(3)
+        cv = _convert_value(v, u, target_unit, require_unit_match=require_unit_match)
         return (cv, cv) if cv is not None and math.isfinite(cv) else (math.nan, math.nan)
 
-    # Try explicit range
-    m_rng = _RANGE_RE.search(text)
-    if m_rng:
-        a, b = float(m_rng.group(1)), float(m_rng.group(2))
-        ca = _convert_value(a, detected_unit, target_unit)
-        cb = _convert_value(b, detected_unit, target_unit)
-        if ca is None or cb is None or not (math.isfinite(ca) and math.isfinite(cb)):
-            return (math.nan, math.nan)
-        return (min(ca, cb), max(ca, cb))
+    # 4. Unit-tagged single value (e.g., "50 ug/well", "20 ug protein/tube", "100000 cells/well", "Single point at 10 uM")
+    for m_qs in _QUANT_SINGLE_RE.finditer(text):
+        v, u = float(m_qs.group(1)), m_qs.group(2)
+        cv = _convert_value(v, u, target_unit, require_unit_match=True)
+        if cv is not None and math.isfinite(cv):
+            return (cv, cv)
 
-    # Single scalar
+    if require_unit_match:
+        return (math.nan, math.nan)
+
+    # 5. Bare numeric range (e.g., "6000-8000", "30-60", "20-25") — only if no incompatible unit token present
+    m_br = _BARE_RANGE_RE.search(text)
+    if m_br:
+        a, b = float(m_br.group(1)), float(m_br.group(2))
+        if math.isfinite(a) and math.isfinite(b):
+            return (min(a, b), max(a, b))
+
+    # 6. Bare numeric scalar (e.g., "~4900", "7.4", "485", ">=3")
     m_s = _SINGLE_RE.search(text)
     if m_s:
         v = float(m_s.group(1))
-        cv = _convert_value(v, detected_unit, target_unit)
-        return (cv, cv) if cv is not None and math.isfinite(cv) else (math.nan, math.nan)
+        return (v, v) if math.isfinite(v) else (math.nan, math.nan)
 
     return (math.nan, math.nan)
 
