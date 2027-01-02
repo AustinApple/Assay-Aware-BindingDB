@@ -62,7 +62,7 @@ Assay-Aware-BindingDB/
 ## Installation
 
 ```bash
-git clone https://github.com/AustinApple/Assay-Aware-BindingDB.git
+git clone https://github.com/ZhiGroup/Assay-Aware-BindingDB.git
 cd Assay-Aware-BindingDB
 python3 -m venv .venv
 source .venv/bin/activate
